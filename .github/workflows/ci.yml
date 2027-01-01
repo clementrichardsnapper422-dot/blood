@@ -1,6 +1,8 @@
 name: ci
 
-# The public CI for anomalyco/blood. Every non-draft pull request runs `check` (`blood-dev kaizen --strict`,
+# The public CI for anomalyco/blood. It runs hourly on new dev commits and on manual dispatch, never on
+# pull requests (forks use fork-check.yml). The pull_request, push and merge_group rules below are
+# dormant and describe what those events would run. Every non-draft pull request would run `check` (`blood-dev kaizen --strict`,
 # its Blood self-tests, and the public installer and shell-tool self-tests). A PR that touches
 # compiler inputs runs `stage1-build` (the pinned seed loads the bootstrap closure listed in
 # `tools/bootstrap-members.txt`, builds this PR's compiler and uploads `blood-stage1`), followed in
@@ -1820,7 +1822,7 @@ jobs:
   # `tools/k2-stage2.sh` proves the default route with typed JSON receipts and the `query files=`
   # witness for both generations, a fresh app that exits 37, one passing and one failing test, an
   # empty selection, an unchanged head after a refused edit, the `=0` refusal and the `=1` repeat.
-  # It is BLOCKING and runs on every PR/merge_group that touches compiler inputs, and daily.
+  # It runs when the hourly schedule finds a new dev commit, and on manual dispatch.
   k2-stage2:
     name: k2-stage2 (this commit's compiler builds itself, Linux)
     needs: [scope, stage1-build]

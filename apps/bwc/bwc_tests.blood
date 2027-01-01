@@ -1234,7 +1234,9 @@ test "-m streams a regular file across read boundaries" {
         broken.push(0xe5u8)
         broken.push(0xbfu8)
         std.sys.Fs.write(bad, broken)?
-        provide { std.sys.Stdio.Capture } {
+        // `-m` follows the locale, so name a UTF-8 one rather than inherit the caller's.
+        provide { std.sys.Stdio.Capture, std.sys.Env.Test } {
+            std.sys.Env.Test.set("LC_ALL", "C.UTF-8")
             assert exec_words(["-m", p.clone()]) == 0u8
             assert std.sys.Stdio.Capture.stdout_text()? == "$chars $p\n"
             std.sys.Stdio.Capture.clear_stdout()

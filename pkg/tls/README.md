@@ -117,8 +117,8 @@ another layer. Other HTTP clients/servers and `pkg/pg` call `pkg/tls` directly:
 
 ## CI verification coverage
 
-These automated checks are not an independent audit. The push and pull request workflows do not run
-for `compiler/**` changes, and they build with the pinned seed compiler. `compiler-release.yml` runs
+These automated checks are not an independent audit. The daily workflows do not run on
+pull requests, and they build with the pinned seed compiler. `compiler-release.yml` runs
 `tools/binsec`, `tools/ctgrind`, `tools/wycheproof`, and `tools/tls-limbo` against the compiler
 being released (all four are required gates for `release` and `publish`).
 
@@ -140,7 +140,7 @@ not `pkg/tls`-only):
   `tls-record-open` suite below), 2 negative
   controls (branch and address taint), and a fail-closed zero-`div`/`idiv` `objdump` gate on Linux
   `x86-64` (plus `udiv`/`sdiv` on `aarch64-unknown-linux-gnu` via `--arm64-div`, and
-  `// ctgrind:allow(...)` anchor resolution for `rsa_sign.blood`). Push and PR runs execute
+  `// ctgrind:allow(...)` anchor resolution for `rsa_sign.blood`). Scheduled runs execute
   `x86-64-v3` with `BLOOD_LTO=off` (`generic` and `thin`/`full` LTO are manual `workflow_dispatch`
   only); automated `generic` coverage and `BLOOD_LTO=thin`/`full` run in the release workflow's
   `x86-64-v3`/`generic` × `off`/`thin`/`full` matrix. `tools/ctgrind` does not latch `__blood_cpuid_*`,

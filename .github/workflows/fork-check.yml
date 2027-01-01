@@ -1,0 +1,60 @@
+name: fork-check
+
+# The pull request gate for forks. `ci.yml` runs only on a schedule in anomalyco/blood and needs
+# runners that forks do not have, so this builds, checks and tests on a standard GitHub runner.
+# It holds no secrets and its token is read-only.
+
+on:
+  pull_request:
+  push:
+    branches: [dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fork-check-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    if: github.repository != 'anomalyco/blood'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      BLOOD_JOBS: '2'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/install-clang-23
+        with:
+          packages: clang-23 lld-23
+      - name: Build blood-dev with the pinned seed
+        id: bdev
+        uses: ./.github/actions/build-bdev
+        with:
+          token: ${{ github.token }}
+      - name: Repository rules
+        env:
+          BDEV: ${{ steps.bdev.outputs.binary }}
+          BASE_REF: ${{ github.base_ref }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: '"$BDEV" kaizen --strict'
+      - name: Build this commit's compiler
+        env:
+          SEED_BLOOD: ${{ steps.bdev.outputs.seed-blood }}
+        run: |
+          set -euo pipefail
+          sh tools/stage-bootstrap-ws.sh "$RUNNER_TEMP/bootstrap-ws"
+          cd "$RUNNER_TEMP/bootstrap-ws"
+          "$SEED_BLOOD" build --db "$RUNNER_TEMP/stage1-db" blood.drive.main -o "$RUNNER_TEMP/blood-pr"
+      - name: Check types and ownership
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/blood-pr" load --stage-only .
+          for dir in std compiler pkg apps; do "$RUNNER_TEMP/blood-pr" --read-only-store check "$dir/"; done
+      - name: Test the standard library
+        run: '"$RUNNER_TEMP/blood-pr" --read-only-store test std/'

@@ -567,9 +567,15 @@ test "stat v3: swapped parents, link leaves, FIFOs and malformed bytes never rea
             provide { StatV3TestFs } { let _ = StatV3TestFs.chmod("$proj/src/a.blood", 0u32)? }
             cache.dirty = false
             let msg_a = sv_capture_error(sv_capture(mut disk, proj.clone(), "src/a.blood", active, mut cache))
-            assert msg_a == "cannot read this file: could not be opened (errno 13)"
-            assert cache.sources.lookup_str("src/a.blood") is Option.None
-            assert cache.dirty && cache.sources.len() == 0u64
+            if std.os.current_euid() == .Some(0u32) && msg_a == "" {
+                // Root opens a mode 000 file, so there is no I/O failure to observe. The chmod is
+                // too recent to trust, so whether the entry is kept is timing, not the contract.
+                cache.sources = Map.new()
+            } else {
+                assert msg_a == "cannot read this file: could not be opened (errno 13)"
+                assert cache.sources.lookup_str("src/a.blood") is Option.None
+                assert cache.dirty && cache.sources.len() == 0u64
+            }
             provide { StatV3TestFs } { let _ = StatV3TestFs.chmod("$proj/src/a.blood", 420u32)? }
 
             // A parent swapped for a link to a directory holding the same bytes is refused, not read.

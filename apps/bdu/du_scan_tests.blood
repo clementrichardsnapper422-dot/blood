@@ -243,6 +243,9 @@ test "CLI -j / --threads and parallel multi-worker DirFd scan parity (hardlinks,
 
         write_n("$denied/secret.bin", 4096u64)?
         run_cmd_ok("chmod", ["000", denied.clone()])?
+        // Root reads through mode 000, so there the denied directory scans like any other.
+        let can_bypass: bool = try { let _ = std.sys.Fs.read("$denied/secret.bin")?; true } catch { std.sys.IoError { .. } => false }
+        let (want_files, want_errors, want_asize): (u64, u64, u64) = if can_bypass { (4, 0, 10373) } else { (3, 1, 6277) }
 
         let o1: ScanOpts = ScanOpts { one_file_system: false, exclude_caches: true, exclude_kernfs: false, threads: 1u64, excludes: [] }
         let (t1, sc1) = scan_at(root, move o1); sc1.scan_all(mut t1)
@@ -252,11 +255,11 @@ test "CLI -j / --threads and parallel multi-worker DirFd scan parity (hardlinks,
 
         assert t1.nodes[0].dsize == t8.nodes[0].dsize && t1.nodes[0].asize == t8.nodes[0].asize
         // The cache directory is the one excluded row, and its tag is never seen at all.
-        assert t1.file_count == 3u64 && t1.symlink_count == 1u64 && t1.dir_count == 5u64
+        assert t1.file_count == want_files && t1.symlink_count == 1u64 && t1.dir_count == 5u64
         assert t1.file_count == t8.file_count && t1.symlink_count == t8.symlink_count && t1.dir_count == t8.dir_count
-        assert t1.error_count == 1u64 && t8.error_count == 1u64
+        assert t1.error_count == want_errors && t8.error_count == want_errors
         assert t1.excluded_count == 1u64 && t8.excluded_count == 1u64
-        assert t8.nodes[0].asize == 6277u64
+        assert t8.nodes[0].asize == want_asize
     }
 }
 
