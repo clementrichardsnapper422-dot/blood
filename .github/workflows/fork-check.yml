@@ -56,5 +56,13 @@ jobs:
           set -euo pipefail
           "$RUNNER_TEMP/blood-pr" load --stage-only .
           for dir in std compiler pkg apps; do "$RUNNER_TEMP/blood-pr" --read-only-store check "$dir/"; done
+      # Some tests crash a child process on purpose. Its dump is 17 GB of mostly empty memory, and a
+      # crash reporter on the other end of a pipe has to read all of it, past the test time limit.
+      - name: Turn off crash dumps
+        run: |
+          cat /proc/sys/kernel/core_pattern
+          sudo sysctl -w kernel.core_pattern=core
       - name: Test the standard library
-        run: '"$RUNNER_TEMP/blood-pr" --read-only-store test std/'
+        run: |
+          ulimit -c 0
+          "$RUNNER_TEMP/blood-pr" --read-only-store test std/
