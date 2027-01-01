@@ -749,6 +749,9 @@ test "bgrep overhaul P0/P1: --sort=none walk_errors, flush_bytes=0 clamp, 1-subd
         std.sys.Fs.write(t_host_join(err_root, "only_sub/hit.txt"), text("ONE_SUB_HIT\n"))?
         std.sys.Fs.write(t_host_join(err_root, "only_sub/drop.skip"), text("ONE_SUB_HIT\n"))?
 
+        // Root reads `locked` whatever its mode, so only other users see the walk error.
+        let can_bypass: bool = t_mode_bypass(err_root)?
+
         let o_unsorted: Options = argv_opts(["--sort=none", "--no-messages", "ONE_SUB_HIT"])?
         let t_u: Totals = Totals { searches: 0, matched_files: 0, bytes: 0, lines: 0, matches: 0 }
         let s_u: std.bytes.Bytes = std.bytes.Bytes.new()
@@ -773,7 +776,7 @@ test "bgrep overhaul P0/P1: --sort=none walk_errors, flush_bytes=0 clamp, 1-subd
                 SinkMode.Buffer, mut t_u, mut s_u, mut c_u,
             )?
         }
-        assert out_u.matched && out_u.had_error && t_u.matched_files == 1
+        assert out_u.matched && out_u.had_error != can_bypass && t_u.matched_files == 1
 
         // 4. --hidden / -uu enters .git/ unless excluded via -g '!.git/**' (matching rg 15.2.0).
         std.sys.Fs.write(t_host_join(err_root, ".git/HEAD_TOKEN"), text("GIT_INTERNAL_HIT\n"))?
@@ -1453,12 +1456,14 @@ test "regression: unreadable .gitignore/.ignore/.rgignore are skipped without an
 
         // Each unreadable ignore file contributes no rules and no error: nothing is silenced and
         // the walk still succeeds (ripgrep warns or skips and exits 0; bgrep skips silently).
+        // Root can read them, so there the rules apply and `b.log` is hidden.
+        let shows_log: bool = !t_mode_bypass(root)?
         let (m_gi, err_gi, out_gi): (bool, bool, str) = t_scan_with_unreadable_ignore(root, ".gitignore")?
-        assert m_gi && !err_gi && out_gi.contains("a.txt") && out_gi.contains("b.log")
+        assert m_gi && !err_gi && out_gi.contains("a.txt") && out_gi.contains("b.log") == shows_log
         let (m_ig, err_ig, out_ig): (bool, bool, str) = t_scan_with_unreadable_ignore(root, ".ignore")?
-        assert m_ig && !err_ig && out_ig.contains("a.txt") && out_ig.contains("b.log")
+        assert m_ig && !err_ig && out_ig.contains("a.txt") && out_ig.contains("b.log") == shows_log
         let (m_rg, err_rg, out_rg): (bool, bool, str) = t_scan_with_unreadable_ignore(root, ".rgignore")?
-        assert m_rg && !err_rg && out_rg.contains("a.txt") && out_rg.contains("b.log")
+        assert m_rg && !err_rg && out_rg.contains("a.txt") && out_rg.contains("b.log") == shows_log
 
         // A readable ignore file still hides as before (the fix only skips unreadable ones).
         let gi: str = std.path.join(root, ".ignore")

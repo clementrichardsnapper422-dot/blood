@@ -1211,6 +1211,8 @@ test "-j 4 releases the ignore snapshot of a solely unreadable child directory" 
         std.sys.Fs.write(std.path.join(root, "parent/.ignore"), bytes("*.log\n"))?
         std.sys.Fs.write(std.path.join(root, "parent/keep.txt"), bytes("x"))?
         let only: str = std.path.join(root, "parent/only")
+        // The probe below reads this file, so it must exist: a missing one fails for root too.
+        std.sys.Fs.write(std.path.join(only, "unreadable"), bytes("x"))?
         defer { let _ = run_chmod_bfd("755", only.clone()) }
         assert run_chmod_bfd("000", only.clone())
         let bypass: bool = try {

@@ -194,9 +194,14 @@ test "host_tool: precedence for BLOOD_LLVM_BIN, cc sibling, PATH versions, non-e
                 extra_llvm_dirs: Option.Some([keg_d.clone()]),
                 xcrun_mode: XcrunProbe.Fixed { path: xc.clone() },
             }) == Option.Some(keg_pd.clone())
+            // A compiler with no LLVM siblings, as `/usr/bin/clang` is on macOS. The real path would
+            // find the test host's own `/usr/bin/llvm-profdata` first.
+            let lone_cc = "$path_a/lone-cc/clang"
+            std.os.mkdir_all("$path_a/lone-cc")?
+            ht_write_exec(lone_cc, true)?
             assert find_host_tool_with("llvm-profdata", ToolKind.Llvm, HostToolProbe {
                 os: 1u8,
-                cc_path: "/usr/bin/clang",
+                cc_path: lone_cc,
                 extra_llvm_dirs: Option.Some([keg_d.clone()]),
                 xcrun_mode: XcrunProbe.Fixed { path: xc.clone() },
             }) == Option.Some(keg_pd.clone())

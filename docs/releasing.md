@@ -17,8 +17,8 @@ Each tool is its own app at `https://anoma.ly/release/<tool>` with its own versi
 
 A `stable` run also updates the `<tool>-bin` AUR package and the formula in
 [anomalyco/homebrew-tap](https://github.com/anomalyco/homebrew-tap), then tags the commit
-`<tool>-v<version>`. Pull requests that touch a tool build and check its archives without
-publishing. To fix a bad release, publish a new version or roll back with the release service's
+`<tool>-v<version>`. Pull requests do not build the archives, so check a
+`dev` release first. To fix a bad release, publish a new version or roll back with the release service's
 `promote`.
 
 | Target | Runs on |

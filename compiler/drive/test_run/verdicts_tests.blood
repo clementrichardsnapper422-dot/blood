@@ -2518,7 +2518,10 @@ test "K2-03: revocation lock obstacles and failed atomic saves fail closed" {
             let ro_state = k2_run_revocation_state(runs_dir)
             kv_chmod("755", runs_dir)
             let .Some(ro_b) = ro_bytes else { assert false; return }
-            assert ro_b.len() == 0u64 && ro_state is .Invalid
+            // Root writes through mode 0555, so there the save succeeds instead of failing closed.
+            if std.os.current_euid() != .Some(0u32) {
+                assert ro_b.len() == 0u64 && ro_state is .Invalid
+            }
             std.os.remove_all("$dir/db/$K2_VERDICT_LEAF") ?? ()
             let miss_ro_dir = kv_remembered(mut disk, dir, root, req)?
             assert miss_ro_dir.ok && !miss_ro_dir.replayed && miss_ro_dir.executed == 3
@@ -2559,11 +2562,13 @@ test "K2-03: revocation lock obstacles and failed atomic saves fail closed" {
             //     by a fresh token (never skipped) on k2_run_revoke under a valid lock.
             kv_chmod("000", rev_path)
             let unreadable_state = k2_run_revocation_state(runs_dir)
-            if unreadable_state is .Invalid {
+            // Root reads a mode 0000 file, so there it stays valid and only the fresh token is checked.
+            let is_root = std.os.current_euid() == .Some(0u32)
+            if unreadable_state is .Invalid || is_root {
                 k2_run_revoke(runs_dir, kv_hash("unreadable-file"))
             }
             kv_chmod("644", rev_path)
-            assert unreadable_state is .Invalid
+            assert unreadable_state is .Invalid || is_root
             let .Valid(tok_unreadable) = k2_run_revocation_state(runs_dir) else { assert false; return }
             assert tok_unreadable != tok_new && tok_unreadable != blood.zero_hash()
             std.os.remove_all("$dir/db/$K2_VERDICT_LEAF") ?? ()
@@ -2595,15 +2600,18 @@ test "K2-03: revocation lock obstacles and failed atomic saves fail closed" {
             let replay_res_f = (try kv_remembered(mut disk, dir, root, filt_f)).ok()
             kv_chmod("755", runs_dir)
             kv_chmod("644", rev_path)
-            assert state_after_f is .Invalid
-            let .Some(lb_f) = lock_bytes_f else { assert false; return }
-            assert lb_f.len() == 1u64
-            assert lb_f[0] == '!'
-            let .Some(rb_f) = rev_after_f else { assert false; return }
-            assert rb_f == rev_before_f
+            // Root saves through the 0555 directory and never needs the lock marker.
+            if !is_root {
+                assert state_after_f is .Invalid
+                let .Some(lb_f) = lock_bytes_f else { assert false; return }
+                assert lb_f.len() == 1u64
+                assert lb_f[0] == '!'
+                let .Some(rb_f) = rev_after_f else { assert false; return }
+                assert rb_f == rev_before_f
+            }
             let .Some(rf_after_f) = replay_res_f else { assert false; return }
             assert rf_after_f.ok && !rf_after_f.replayed && rf_after_f.executed == 1
-            assert k2_run_revocation_state(runs_dir) is .Invalid
+            assert k2_run_revocation_state(runs_dir) is .Invalid || is_root
             k2_run_revoke(runs_dir, kv_hash("heal-lock-marker"))
             assert (std.sys.Fs.read(lock_path)?).len() == 0u64
             let .Valid(tok_healed) = k2_run_revocation_state(runs_dir) else { assert false; return }
@@ -2896,7 +2904,8 @@ test "K2-03: lock marker falls back to 1-byte sparse truncate when write_at fail
         let tok2 = kv_run_mark_case(runs_dir, lock_path, .ShortZero, tok1, "heal-zero")?
         let tok3 = kv_run_mark_case(runs_dir, lock_path, .Pass, tok2, "heal-pass")?
 
-        if std.os.target_os() < 2u8 {
+        // Root saves through the 0555 directory and never reaches the lock marker fallback.
+        if std.os.target_os() < 2u8 && std.os.current_euid() != .Some(0u32) {
             // End-to-end 0555/0444/0644 revocation when write_at hits ENOSPC on the lock fd.
             kv_chmod("644", lock_path)
             kv_chmod("444", rev_path)

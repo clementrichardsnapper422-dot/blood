@@ -2298,6 +2298,18 @@ test "regression: default engine resolves scx=/Script_Extensions=/Age= like ripg
     }
 }
 
+/// Whether mode 000 fails to stop this process from reading a file, as it does for root.
+priv fn t_mode_bypass(root: str) -> bool needs { std.sys.Fs, std.os.Libc } fails { std.os.Errno, std.sys.IoError } {
+    if std.os.target_os() == 2u8 { return false }
+    let p: str = t_host_join(root, "mode_probe")
+    std.sys.Fs.write(p, text("x"))?
+    defer std.os.unlink_quiet(p)
+    let fd: std.os.Fd = std.os.open(p, std.os.O_RDONLY, 0u32)?
+    defer std.os.close_quiet(move fd)
+    std.os.fchmod(fd.borrow().raw_fd(), 0u32)?
+    try { let _ = std.sys.Fs.read(p)?; true } catch { std.sys.IoError { .. } => false }
+}
+
 /// Scans `root` for every file while ignore file `name` is chmod-unreadable, restoring and
 /// removing it afterwards (a 000 file cannot be reopened, so the descriptor stays open throughout).
 priv fn t_scan_with_unreadable_ignore(root: str, name: str) -> (bool, bool, str) needs { std.sys.Fs, std.sys.Stdio, std.sys.Process, std.os.Libc, std.tasks.Tasks, walk.DarwinBulkSys } fails { Fault, std.Malformed, std.os.Errno, std.sys.IoError, regex.Refused } {

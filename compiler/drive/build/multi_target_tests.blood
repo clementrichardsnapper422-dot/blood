@@ -444,7 +444,9 @@ test "blood run under any umask caches a binary only its owner can write, and la
         // Downstream `k2-cache` creation via `fs_make_store_dir_checked` (`create_dir_mode` with
         // `0o755`) is still masked to `0o600` under `umask 0177` and exits 2 without owner `+x`,
         // so accept either a full run or that downstream `k2-cache` refusal.
-        assert code2 == 7 || (code2 == 2 && text2.contains("k2-cache"))
+        // Root passes that directory and is refused one step later, at the non-executable run binary.
+        let refused = if std.os.current_euid() == .Some(0u32) { "refusing run binary" } else { "k2-cache" }
+        assert code2 == 7 || (code2 == 2 && text2.contains(refused))
         // The program itself still sees the caller's mask.
         lab.env.push("MTB_NESTED=[ \"$$(umask)\" = 0002 ]")
         assert mtb_all_exit(mtb_run([mtb_sh(lab, "umask 0002; \"$$1\" --db \"$$2\" run nest.main")])?, 50)

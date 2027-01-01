@@ -9,7 +9,7 @@
 want=$1
 cd "$(dirname "$0")/../.."
 mapfile -t all < <(jq -r 'keys[]' .github/release/tools.json)
-# Homebrew refuses a desc of 80 characters or more; fail on every PR, not at the stable push.
+# Homebrew refuses a desc of 80 characters or more; fail on every plan, not at the stable push.
 long=$(jq -r 'to_entries[] | select((.value.summary | length) >= 80) | .key' .github/release/tools.json)
 [ -z "$long" ] || die "tools.json summaries must be under 80 characters (Homebrew): $long"
 

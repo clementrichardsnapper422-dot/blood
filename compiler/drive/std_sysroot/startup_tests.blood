@@ -968,7 +968,8 @@ test "sealed std table memo skips repeat reads only for aged read-only unchanged
         checkout_fs_chmod(host_cache, 0o700)?
         checkout_fs_chmod("$host_cache/$tc_leaf", 0o700)?
         assert ro_dir == "$host_cache/$tc_leaf"
-        assert ro_rw_dir == ""
+        // Root can write a `0o500` directory, so only other users are refused read-write access.
+        assert ro_rw_dir == "" || std.os.current_euid() == .Some(0u32)
         assert q_ro_proofs.proofs is .Some(_)
         assert c_ro_proofs.names_opens == 1u64 && c_ro_proofs.sources_opens == 1u64 && c_ro_proofs.proof_stats >= 1u64
         assert q_mem_hit.proofs is .None
